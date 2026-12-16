@@ -28,7 +28,7 @@ Built for **Bangladeshi WooCommerce & Facebook/Page e-commerce stores** — stop
 
 ## Download (Ready-to-Install ZIP)
 
-- **Latest Release ZIP:** [Download `zycom-order-guard.zip` (v1.0.1)](https://github.com/mrzico69/zycom-order-guard/releases/latest/download/zycom-order-guard.zip)
+- **Latest Release ZIP:** [Download `zycom-order-guard.zip` (v1.0.2)](https://github.com/mrzico69/zycom-order-guard/releases/latest/download/zycom-order-guard.zip)
 - **All Releases:** [GitHub Releases Page](https://github.com/mrzico69/zycom-order-guard/releases)
 
 > **Tip:** Always download `zycom-order-guard.zip` from **Releases** (not GitHub's *Code -> Download ZIP*), so WordPress installs it cleanly without folder-renaming issues.
@@ -144,10 +144,10 @@ Built for **Bangladeshi WooCommerce & Facebook/Page e-commerce stores** — stop
 Copy the webhook URLs shown inside **ZYCOM Guard -> Settings & Sync (Card 4)**:
 
 - **Steadfast Webhook URL:** `https://yoursite.com/wp-json/zycom/v1/webhook/steadfast`
-  - Add your **Steadfast Webhook Bearer Secret** in ZYCOM settings and configure the same Bearer token in your Steadfast portal.
+  - **Required:** Set a **Steadfast Webhook Bearer Secret** in ZYCOM settings and configure the same Bearer token in your Steadfast portal (webhooks without a configured secret are rejected with `401` for security).
   - When Steadfast sends `delivered` -> order becomes `Completed`. When `cancelled` -> order becomes `Cancelled`.
 - **Pathao Webhook URL:** `https://yoursite.com/wp-json/zycom/v1/webhook/pathao`
-  - Add your **Pathao Webhook Signature Secret** in ZYCOM settings (matched against `X-Pathao-Signature`).
+  - **Required:** Set a **Pathao Webhook Signature Secret** in ZYCOM settings (matched against `X-Pathao-Signature`; webhooks without a configured secret are rejected with `401`).
   - Delivered parcels auto-complete the order; cancelled/returned parcels auto-cancel it.
 
 ---

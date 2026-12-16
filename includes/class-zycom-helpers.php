@@ -145,6 +145,62 @@ class ZYCOM_Helpers {
         return (bool) preg_match( '/^01[3-9]\d{8}$/', $norm );
     }
 
+    /**
+     * Return common BD phone format variants for WooCommerce order queries.
+     */
+    public static function phone_variants( $raw_phone ) {
+        $norm = self::normalize_phone( $raw_phone );
+        if ( strlen( $norm ) < 7 ) {
+            return [];
+        }
+        return array_values( array_unique( array_filter( [
+            $norm,
+            '+88' . $norm,
+            '88' . $norm,
+            substr( $norm, 1 ),
+        ] ) ) );
+    }
+
+    /**
+     * Query WooCommerce orders across phone variants (HPOS + Legacy CPT compatible).
+     */
+    public static function query_orders_by_phone( $raw_phone, array $extra_args = [] ) {
+        $variants = self::phone_variants( $raw_phone );
+        if ( empty( $variants ) ) {
+            return [];
+        }
+
+        $orders_by_id = [];
+        $limit        = isset( $extra_args['limit'] ) ? (int) $extra_args['limit'] : 40;
+        $return_ids   = isset( $extra_args['return'] ) && $extra_args['return'] === 'ids';
+
+        foreach ( $variants as $variant ) {
+            $args = array_merge( [
+                'limit'         => $limit,
+                'orderby'       => 'date',
+                'order'         => 'DESC',
+                'billing_phone' => $variant,
+            ], $extra_args );
+
+            foreach ( wc_get_orders( $args ) as $item ) {
+                $oid = $return_ids ? (int) $item : ( $item instanceof WC_Order ? $item->get_id() : 0 );
+                if ( $oid && ! isset( $orders_by_id[ $oid ] ) ) {
+                    $orders_by_id[ $oid ] = $item;
+                }
+            }
+        }
+
+        if ( ! $return_ids ) {
+            uasort( $orders_by_id, function ( $a, $b ) {
+                $ta = $a->get_date_created() ? $a->get_date_created()->getTimestamp() : 0;
+                $tb = $b->get_date_created() ? $b->get_date_created()->getTimestamp() : 0;
+                return $tb <=> $ta;
+            } );
+        }
+
+        return array_slice( array_values( $orders_by_id ), 0, $limit );
+    }
+
     public static function get_client_ip() {
         $remote = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( (string) $_SERVER['REMOTE_ADDR'] ) : '';
         // Trust CF-Connecting-IP when Cloudflare header is present, or X-Forwarded-For on local/reverse-proxy.

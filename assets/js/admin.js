@@ -63,7 +63,8 @@
             postAjax({ action: 'zycom_og_courier_lookup', phone: dpBtn.dataset.phone }).then((res) => {
                 if (res.success && res.data && res.data.courier) {
                     const c = res.data.courier;
-                    dpBtn.outerHTML = `<span class="zy-badge ${c.dp_ratio >= 75 ? 'zy-badge-ok' : (c.dp_ratio >= 50 ? 'zy-badge-warn' : 'zy-badge-danger')}">DP ${c.dp_ratio}%</span> <small>(${c.success_parcel}/${c.total_parcel})</small>`;
+                    const dp = Number(c.dp_ratio) || 0;
+                    dpBtn.outerHTML = `<span class="zy-badge ${dp >= 75 ? 'zy-badge-ok' : (dp >= 50 ? 'zy-badge-warn' : 'zy-badge-danger')}">DP ${esc(dp)}%</span> <small>(${esc(c.success_parcel)}/${esc(c.total_parcel)})</small>`;
                 } else {
                     dpBtn.textContent = 'Retry';
                     dpBtn.disabled = false;

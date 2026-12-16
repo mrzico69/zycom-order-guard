@@ -243,7 +243,9 @@ class ZYCOM_Admin {
                 if ( empty( $r['converted_order_id'] ) ) {
                     echo '<button type="button" class="zy-btn zy-btn-xs zy-btn-primary zy-btn-convert" data-lead-id="' . (int) $r['id'] . '">Convert</button> ';
                 } else {
-                    echo '<a href="' . esc_url( admin_url( 'post.php?post=' . (int) $r['converted_order_id'] . '&action=edit' ) ) . '" class="zy-btn zy-btn-xs zy-btn-ghost">Order #' . (int) $r['converted_order_id'] . '</a> ';
+                    $conv_order = function_exists( 'wc_get_order' ) ? wc_get_order( (int) $r['converted_order_id'] ) : null;
+                    $edit_link  = $conv_order ? $conv_order->get_edit_order_url() : admin_url( 'post.php?post=' . (int) $r['converted_order_id'] . '&action=edit' );
+                    echo '<a href="' . esc_url( $edit_link ) . '" class="zy-btn zy-btn-xs zy-btn-ghost">Order #' . (int) $r['converted_order_id'] . '</a> ';
                 }
                 echo '<button type="button" class="zy-btn zy-btn-xs zy-btn-danger-ghost zy-btn-delete" data-lead-id="' . (int) $r['id'] . '" title="Delete">&times;</button>';
                 echo '</td></tr>';
@@ -384,6 +386,7 @@ class ZYCOM_Admin {
         echo '<div class="zy-field"><label>WhatsApp Follow-up Template</label><textarea name="s[whatsapp_template]" rows="3">' . esc_textarea( $s['whatsapp_template'] ) . '</textarea><small class="zy-hint">Variables: {name}, {brand}, {items}, {total}</small></div>';
         echo '<div class="zy-field"><label>ZYCOM Central Sync Webhook URL (Optional)</label><input type="url" name="s[zycom_sync_webhook_url]" value="' . esc_attr( $s['zycom_sync_webhook_url'] ) . '" placeholder="https://..."></div>';
         echo '<div class="zy-field"><label>ZYCOM Sync Secret</label><input type="password" name="s[zycom_sync_secret]" value="' . esc_attr( $mask( 'zycom_sync_secret' ) ) . '"></div>';
+        $this->toggle_field( 's[delete_data_on_uninstall]', 'Delete Plugin Data on Uninstall', $s['delete_data_on_uninstall'], 'Removes custom tables and settings when the plugin is deleted.' );
         echo '</div>';
 
         // Card 2.
@@ -404,15 +407,18 @@ class ZYCOM_Admin {
         $this->toggle_field( 's[enforce_bd_phone]', 'Enforce 11-Digit BD Phone (013–019)', $s['enforce_bd_phone'] );
         $this->toggle_field( 's[vpn_block_enabled]', 'Enable VPN / Proxy Blocker', $s['vpn_block_enabled'] );
         echo '<div class="zy-field-row">';
+        echo '<div class="zy-field"><label>VPN Action</label><select name="s[vpn_action]"><option value="block" ' . selected( $s['vpn_action'], 'block', false ) . '>Block Checkout</option><option value="flag" ' . selected( $s['vpn_action'], 'flag', false ) . '>Flag Only (Add Risk Score)</option></select></div>';
         echo '<div class="zy-field"><label>VPN Detection Provider</label><select name="s[vpn_api_provider]"><option value="none" ' . selected( $s['vpn_api_provider'], 'none', false ) . '>Built-in Headers (Free)</option><option value="ipapi" ' . selected( $s['vpn_api_provider'], 'ipapi', false ) . '>ip-api.com (Free Tier)</option><option value="proxycheck" ' . selected( $s['vpn_api_provider'], 'proxycheck', false ) . '>proxycheck.io (Key)</option></select></div>';
         echo '<div class="zy-field"><label>VPN API Key</label><input type="password" name="s[vpn_api_key]" value="' . esc_attr( $mask( 'vpn_api_key' ) ) . '"></div>';
         echo '</div>';
+        echo '<div class="zy-field"><label>VPN Block Message</label><textarea name="s[vpn_block_message]" rows="2">' . esc_textarea( $s['vpn_block_message'] ) . '</textarea></div>';
         $this->toggle_field( 's[repeat_block_enabled]', 'Enable Repeat Order Blocker', $s['repeat_block_enabled'] );
         echo '<div class="zy-field-row">';
         echo '<div class="zy-field"><label>Cooldown (Minutes)</label><input type="number" name="s[repeat_cooldown_minutes]" value="' . (int) $s['repeat_cooldown_minutes'] . '" min="0"></div>';
         echo '<div class="zy-field"><label>Max Active Orders</label><input type="number" name="s[repeat_max_active_orders]" value="' . (int) $s['repeat_max_active_orders'] . '" min="1"></div>';
         echo '<div class="zy-field"><label>Auto-Block Score</label><input type="number" name="s[fraud_risk_threshold]" value="' . (int) $s['fraud_risk_threshold'] . '" min="30" max="100"></div>';
         echo '</div>';
+        echo '<div class="zy-field"><label>Repeat Order Block Message</label><textarea name="s[repeat_block_message]" rows="2">' . esc_textarea( $s['repeat_block_message'] ) . '</textarea></div>';
         $this->toggle_field( 's[auto_fraud_block]', 'Auto-Block High-Risk Users', $s['auto_fraud_block'] );
         echo '<h3 class="zy-section-sub">OTP SMS Gateway</h3>';
         echo '<div class="zy-field-row">';
@@ -421,6 +427,7 @@ class ZYCOM_Admin {
         echo '</div>';
         echo '<div class="zy-field"><label>SMS API Key / Token</label><input type="password" name="s[sms_api_key]" value="' . esc_attr( $mask( 'sms_api_key' ) ) . '"></div>';
         echo '<div class="zy-field"><label>Custom SMS URL</label><input type="url" name="s[sms_api_url]" value="' . esc_attr( $s['sms_api_url'] ) . '" placeholder="https://...?phone={phone}&msg={message}"></div>';
+        echo '<div class="zy-field"><label>SMS OTP Template</label><input type="text" name="s[sms_template]" value="' . esc_attr( $s['sms_template'] ) . '"><small class="zy-hint">Variables: {brand}, {otp}</small></div>';
         echo '</div>';
 
         // Card 4.
@@ -472,7 +479,7 @@ class ZYCOM_Admin {
         }
         check_admin_referer( 'zycom_og_save_settings' );
         $posted = isset( $_POST['s'] ) && is_array( $_POST['s'] ) ? wp_unslash( $_POST['s'] ) : [];
-        foreach ( [ 'incomplete_enabled', 'smart_filter_enabled', 'enforce_bd_phone', 'vpn_block_enabled', 'repeat_block_enabled', 'auto_fraud_block', 'steadfast_enabled', 'pathao_enabled', 'pathao_sandbox' ] as $cb ) {
+        foreach ( [ 'incomplete_enabled', 'smart_filter_enabled', 'enforce_bd_phone', 'vpn_block_enabled', 'repeat_block_enabled', 'auto_fraud_block', 'steadfast_enabled', 'pathao_enabled', 'pathao_sandbox', 'delete_data_on_uninstall' ] as $cb ) {
             $posted[ $cb ] = ! empty( $posted[ $cb ] ) ? 1 : 0;
         }
         ZYCOM_Helpers::save_settings( $posted );

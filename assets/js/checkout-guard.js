@@ -141,7 +141,10 @@
                 .then((res) => {
                     if (res.success) {
                         wrap.remove();
-                        if (window.jQuery) {
+                        const blockSubmit = document.querySelector('.wc-block-components-checkout-place-order-button');
+                        if (blockSubmit) {
+                            blockSubmit.click();
+                        } else if (window.jQuery && document.querySelector('form.woocommerce-checkout')) {
                             window.jQuery('form.woocommerce-checkout').trigger('submit');
                         }
                     } else {
@@ -152,16 +155,42 @@
         });
     };
 
-    if (window.jQuery) {
-        window.jQuery(document.body).on('checkout_error', () => {
-            const errEl = document.querySelector('.woocommerce-error');
-            if (!errEl) return;
-            const txt = errEl.textContent || '';
+    const inspectNoticeForOtp = (root) => {
+        if (!root || !root.querySelectorAll) return;
+        const nodes = root.querySelectorAll('.woocommerce-error, .wc-block-components-notice-banner, .wc-block-store-notice');
+        nodes.forEach((el) => {
+            const txt = el.textContent || '';
             const m = txt.match(/ZYCOM_OTP_REQUIRED:([0-9]+)/);
             if (m) {
-                errEl.style.display = 'none';
+                el.style.display = 'none';
                 openOtpModal(m[1]);
             }
         });
+    };
+
+    if (window.jQuery) {
+        window.jQuery(document.body).on('checkout_error', () => inspectNoticeForOtp(document));
+    }
+
+    // WooCommerce Block Checkout (Store API fetch + notice observer) support.
+    if (window.fetch) {
+        const origFetch = window.fetch.bind(window);
+        window.fetch = function (...args) {
+            return origFetch(...args).then((resp) => {
+                const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
+                if (!resp.ok && url.indexOf('/wc/store/') !== -1 && url.indexOf('checkout') !== -1) {
+                    resp.clone().text().then((txt) => {
+                        const m = txt.match(/ZYCOM_OTP_REQUIRED:([0-9]+)/);
+                        if (m) openOtpModal(m[1]);
+                    }).catch(() => {});
+                }
+                return resp;
+            });
+        };
+    }
+
+    if (window.MutationObserver && document.body) {
+        const obs = new MutationObserver(() => inspectNoticeForOtp(document));
+        obs.observe(document.body, { childList: true, subtree: true });
     }
 })();

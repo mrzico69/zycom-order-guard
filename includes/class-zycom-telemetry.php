@@ -62,7 +62,7 @@ class ZYCOM_Telemetry {
         $payload = [
             'site_url'       => home_url(),
             'site_name'      => get_bloginfo( 'name' ),
-            'plugin_version' => defined( 'ZYCOM_OG_VERSION' ) ? ZYCOM_OG_VERSION : '1.0.1',
+            'plugin_version' => defined( 'ZYCOM_OG_VERSION' ) ? ZYCOM_OG_VERSION : '1.0.2',
             'wp_version'     => get_bloginfo( 'version' ),
             'wc_version'     => defined( 'WC_VERSION' ) ? WC_VERSION : '',
             'php_version'    => PHP_VERSION,

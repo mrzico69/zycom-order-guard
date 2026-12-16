@@ -40,7 +40,7 @@ class ZYCOM_BD_Courier {
 
         global $wpdb;
         $table = ZYCOM_DB::table_courier_cache();
-        $now   = current_time( 'mysql' );
+        $now   = current_time( 'mysql', true );
 
         if ( ! $force_refresh ) {
             $cached = $wpdb->get_row(
@@ -95,7 +95,7 @@ class ZYCOM_BD_Courier {
         $parsed = $this->parse_api_response( $phone, $json );
 
         $ttl_hours = max( 1, (int) ZYCOM_Helpers::get_setting( 'bdcourier_cache_hours', 12 ) );
-        $expires   = gmdate( 'Y-m-d H:i:s', current_time( 'timestamp' ) + ( $ttl_hours * HOUR_IN_SECONDS ) );
+        $expires   = gmdate( 'Y-m-d H:i:s', time() + ( $ttl_hours * HOUR_IN_SECONDS ) );
 
         $wpdb->replace(
             $table,
@@ -195,33 +195,7 @@ class ZYCOM_BD_Courier {
             ];
         }
 
-        $variants = array_unique( array_filter( [
-            $norm,
-            '+88' . $norm,
-            '88' . $norm,
-            substr( $norm, 1 ),
-        ] ) );
-
-        $args = [
-            'limit'        => 30,
-            'orderby'      => 'date',
-            'order'        => 'DESC',
-            'billing_phone' => $variants[0],
-        ];
-
-        // Query across common variants using meta_query fallback if needed.
-        $orders = wc_get_orders( [
-            'limit'      => 40,
-            'orderby'    => 'date',
-            'order'      => 'DESC',
-            'meta_query' => [
-                [
-                    'key'     => '_billing_phone',
-                    'value'   => $variants,
-                    'compare' => 'IN',
-                ],
-            ],
-        ] );
+        $orders = ZYCOM_Helpers::query_orders_by_phone( $raw_phone, [ 'limit' => 40 ] );
 
         $summary = [
             'total_orders' => 0,

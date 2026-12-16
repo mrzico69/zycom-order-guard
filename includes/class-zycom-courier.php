@@ -128,7 +128,8 @@ class ZYCOM_Courier {
 
         $phone   = ZYCOM_Helpers::normalize_phone( $order->get_billing_phone() );
         $address = trim( $order->get_billing_address_1() . ' ' . $order->get_billing_address_2() . ', ' . $order->get_billing_city() );
-        $cod     = $order->get_payment_method() === 'cod' ? (float) $order->get_total() : 0.0;
+        $is_cod  = ( $order->get_payment_method() === 'cod' || ! $order->is_paid() );
+        $cod     = $is_cod ? (float) $order->get_total() : 0.0;
 
         $payload = [
             'invoice'           => (string) $order->get_order_number(),
@@ -235,7 +236,8 @@ class ZYCOM_Courier {
 
         $phone   = ZYCOM_Helpers::normalize_phone( $order->get_billing_phone() );
         $address = trim( $order->get_billing_address_1() . ' ' . $order->get_billing_address_2() . ', ' . $order->get_billing_city() );
-        $cod     = $order->get_payment_method() === 'cod' ? (int) round( (float) $order->get_total() ) : 0;
+        $is_cod  = ( $order->get_payment_method() === 'cod' || ! $order->is_paid() );
+        $cod     = $is_cod ? (int) round( (float) $order->get_total() ) : 0;
 
         $qty = 0;
         foreach ( $order->get_items() as $item ) {
@@ -298,11 +300,14 @@ class ZYCOM_Courier {
     }
 
     public function handle_steadfast_webhook( WP_REST_Request $request ) {
-        $secret = ZYCOM_Helpers::get_setting( 'steadfast_webhook_secret' );
+        if ( ! ZYCOM_Helpers::get_setting( 'steadfast_enabled' ) ) {
+            return new WP_REST_Response( [ 'error' => 'Steadfast integration disabled' ], 403 );
+        }
+        $secret = (string) ZYCOM_Helpers::get_setting( 'steadfast_webhook_secret' );
         $auth   = (string) $request->get_header( 'authorization' );
         $token  = preg_replace( '/^Bearer\s+/i', '', $auth );
 
-        if ( $secret !== '' && ! hash_equals( $secret, $token ) ) {
+        if ( $secret === '' || ! hash_equals( $secret, (string) $token ) ) {
             return new WP_REST_Response( [ 'error' => 'Unauthorized' ], 401 );
         }
 
@@ -336,10 +341,13 @@ class ZYCOM_Courier {
     }
 
     public function handle_pathao_webhook( WP_REST_Request $request ) {
-        $secret = ZYCOM_Helpers::get_setting( 'pathao_webhook_secret' );
+        if ( ! ZYCOM_Helpers::get_setting( 'pathao_enabled' ) ) {
+            return new WP_REST_Response( [ 'error' => 'Pathao integration disabled' ], 403 );
+        }
+        $secret = (string) ZYCOM_Helpers::get_setting( 'pathao_webhook_secret' );
         $sig    = (string) $request->get_header( 'x-pathao-signature' );
 
-        if ( $secret !== '' && ! hash_equals( $secret, $sig ) ) {
+        if ( $secret === '' || ! hash_equals( $secret, $sig ) ) {
             return new WP_REST_Response( [ 'error' => 'Unauthorized' ], 401 );
         }
 

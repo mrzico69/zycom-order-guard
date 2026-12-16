@@ -25,6 +25,27 @@ class ZYCOM_Fraud_Guard {
         add_action( 'wp_ajax_nopriv_zycom_send_otp', [ $this, 'ajax_send_otp' ] );
         add_action( 'wp_ajax_zycom_verify_otp', [ $this, 'ajax_verify_otp' ] );
         add_action( 'wp_ajax_nopriv_zycom_verify_otp', [ $this, 'ajax_verify_otp' ] );
+
+        // Consume OTP verification once order succeeds (Classic + Block Checkout).
+        add_action( 'woocommerce_checkout_order_processed', [ $this, 'consume_otp_on_order' ], 20, 3 );
+        add_action( 'woocommerce_store_api_checkout_order_processed', [ $this, 'consume_otp_on_order_obj' ], 20, 1 );
+    }
+
+    public function consume_otp_on_order( $order_id, $posted_data = [], $order = null ) {
+        if ( ! $order ) {
+            $order = wc_get_order( $order_id );
+        }
+        $this->consume_otp_on_order_obj( $order );
+    }
+
+    public function consume_otp_on_order_obj( $order ) {
+        if ( ! $order instanceof WC_Order ) {
+            return;
+        }
+        $phone = ZYCOM_Helpers::normalize_phone( $order->get_billing_phone() );
+        if ( $phone ) {
+            delete_transient( 'zycom_otp_ok_' . md5( $phone ) );
+        }
     }
 
     public function validate_classic_checkout( $data, $errors ) {
@@ -84,6 +105,7 @@ class ZYCOM_Fraud_Guard {
                     $this->maybe_auto_block( $phone, $ip, $risk_score, 'VPN/Proxy detected' );
                     return new WP_Error( 'vpn_blocked', ZYCOM_Helpers::get_setting( 'vpn_block_message' ) );
                 }
+                $this->log_event( $phone, $ip, 'vpn_proxy', 'flagged', $risk_score, null, 1, 'VPN/Proxy flagged.' );
             }
         }
 
@@ -137,7 +159,7 @@ class ZYCOM_Fraud_Guard {
         }
         global $wpdb;
         $table = ZYCOM_DB::table_blocklist();
-        $now   = current_time( 'mysql' );
+        $now   = current_time( 'mysql', true );
         $row   = $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT id FROM {$table} WHERE block_type = %s AND block_value = %s AND is_active = 1 AND (expires_at IS NULL OR expires_at > %s) LIMIT 1",
@@ -155,8 +177,8 @@ class ZYCOM_Fraud_Guard {
         }
         global $wpdb;
         $table   = ZYCOM_DB::table_blocklist();
-        $now     = current_time( 'mysql' );
-        $expires = $hours > 0 ? gmdate( 'Y-m-d H:i:s', current_time( 'timestamp' ) + ( $hours * HOUR_IN_SECONDS ) ) : null;
+        $now     = current_time( 'mysql', true );
+        $expires = $hours > 0 ? gmdate( 'Y-m-d H:i:s', time() + ( $hours * HOUR_IN_SECONDS ) ) : null;
 
         return $wpdb->replace(
             $table,
@@ -251,11 +273,10 @@ class ZYCOM_Fraud_Guard {
         $max_active    = max( 1, (int) ZYCOM_Helpers::get_setting( 'repeat_max_active_orders', 2 ) );
 
         if ( $cooldown_mins > 0 && $phone ) {
-            $after = gmdate( 'Y-m-d H:i:s', time() - ( $cooldown_mins * MINUTE_IN_SECONDS ) );
-            $recent = wc_get_orders( [
+            $after  = gmdate( 'Y-m-d H:i:s', time() - ( $cooldown_mins * MINUTE_IN_SECONDS ) );
+            $recent = ZYCOM_Helpers::query_orders_by_phone( $phone, [
                 'limit'        => 1,
                 'date_created' => '>' . $after,
-                'billing_phone' => $phone,
                 'return'       => 'ids',
             ] );
             if ( ! empty( $recent ) ) {
@@ -264,11 +285,10 @@ class ZYCOM_Fraud_Guard {
         }
 
         if ( $phone ) {
-            $active = wc_get_orders( [
-                'limit'         => $max_active + 1,
-                'status'        => [ 'pending', 'processing', 'on-hold' ],
-                'billing_phone' => $phone,
-                'return'        => 'ids',
+            $active = ZYCOM_Helpers::query_orders_by_phone( $phone, [
+                'limit'  => $max_active + 1,
+                'status' => [ 'pending', 'processing', 'on-hold' ],
+                'return' => 'ids',
             ] );
             if ( count( $active ) >= $max_active ) {
                 return "Max active orders ({$max_active}) reached for phone {$phone}";
@@ -312,6 +332,13 @@ class ZYCOM_Fraud_Guard {
             wp_send_json_error( [ 'message' => 'Invalid phone number' ], 400 );
         }
 
+        $ip       = ZYCOM_Helpers::get_client_ip();
+        $ip_key   = 'zycom_otp_ip_rl_' . md5( $ip ?: 'unknown' );
+        $ip_count = (int) get_transient( $ip_key );
+        if ( $ip_count >= 5 ) {
+            wp_send_json_error( [ 'message' => __( 'অতিরিক্ত OTP অনুরোধ করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।', 'zycom-order-guard' ) ], 429 );
+        }
+
         $rate_key = 'zycom_otp_rl_' . md5( $phone );
         if ( get_transient( $rate_key ) ) {
             wp_send_json_error( [ 'message' => __( 'অপেক্ষা করুন, ৬০ সেকেন্ড পর আবার OTP পাঠাতে পারবেন।', 'zycom-order-guard' ) ], 429 );
@@ -321,6 +348,7 @@ class ZYCOM_Fraud_Guard {
         $hash = wp_hash_password( $otp );
         set_transient( 'zycom_otp_code_' . md5( $phone ), [ 'hash' => $hash, 'attempts' => 0 ], 5 * MINUTE_IN_SECONDS );
         set_transient( $rate_key, 1, 60 );
+        set_transient( $ip_key, $ip_count + 1, 10 * MINUTE_IN_SECONDS );
 
         $sent = $this->dispatch_sms_otp( $phone, $otp );
         if ( is_wp_error( $sent ) ) {
@@ -375,7 +403,15 @@ class ZYCOM_Fraud_Guard {
                 'message'  => $msg,
             ], 'http://bulksmsbd.net/api/smsapi' );
             $r = wp_remote_get( $url, [ 'timeout' => 10 ] );
-            return is_wp_error( $r ) ? $r : true;
+            if ( is_wp_error( $r ) ) {
+                return $r;
+            }
+            $code = wp_remote_retrieve_response_code( $r );
+            $json = json_decode( wp_remote_retrieve_body( $r ), true );
+            if ( $code < 200 || $code >= 300 || ( is_array( $json ) && isset( $json['response_code'] ) && (int) $json['response_code'] !== 202 ) ) {
+                return new WP_Error( 'sms_gateway_error', __( 'SMS পাঠানো যায়নি। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।', 'zycom-order-guard' ) );
+            }
+            return true;
         }
 
         if ( $provider === 'greenweb' && $api_key !== '' ) {
@@ -387,13 +423,28 @@ class ZYCOM_Fraud_Guard {
                     'message' => $msg,
                 ],
             ] );
-            return is_wp_error( $r ) ? $r : true;
+            if ( is_wp_error( $r ) ) {
+                return $r;
+            }
+            $code = wp_remote_retrieve_response_code( $r );
+            $body = (string) wp_remote_retrieve_body( $r );
+            if ( $code < 200 || $code >= 300 || stripos( $body, 'error' ) !== false ) {
+                return new WP_Error( 'sms_gateway_error', __( 'SMS পাঠানো যায়নি। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।', 'zycom-order-guard' ) );
+            }
+            return true;
         }
 
         if ( $provider === 'custom' && $api_url !== '' ) {
-            $url = str_replace( [ '{phone}', '{message}', '{otp}', '{api_key}' ], [ rawurlencode( $phone ), rawurlencode( $msg ), rawurlencode( $otp ), rawurlencode( $api_key ) ], $api_url );
-            $r   = wp_remote_get( $url, [ 'timeout' => 10 ] );
-            return is_wp_error( $r ) ? $r : true;
+            $url  = str_replace( [ '{phone}', '{message}', '{otp}', '{api_key}' ], [ rawurlencode( $phone ), rawurlencode( $msg ), rawurlencode( $otp ), rawurlencode( $api_key ) ], $api_url );
+            $r    = wp_remote_get( $url, [ 'timeout' => 10 ] );
+            if ( is_wp_error( $r ) ) {
+                return $r;
+            }
+            $code = wp_remote_retrieve_response_code( $r );
+            if ( $code < 200 || $code >= 300 ) {
+                return new WP_Error( 'sms_gateway_error', __( 'SMS পাঠানো যায়নি (HTTP ' . $code . ')।', 'zycom-order-guard' ) );
+            }
+            return true;
         }
 
         return new WP_Error( 'sms_not_configured', __( 'SMS Gateway কনফিগার করা হয়নি। অ্যাডমিনের সাথে যোগাযোগ করুন।', 'zycom-order-guard' ) );

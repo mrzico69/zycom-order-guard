@@ -3,7 +3,7 @@
  * Plugin Name: ZYCOM Order Guard & Courier Suite
  * Plugin URI:  https://zycom.com.bd
  * Description: Universal WooCommerce Order Protection, Incomplete Checkout Recovery, BD Courier DP% Smart Filter (Block/OTP), VPN/Proxy Blocker, Repeat Order Blocker, Fraud Auto-Block, and Pathao/Steadfast Courier Entry & Webhooks. 100% Free & Clean.
- * Version:     1.0.1
+ * Version:     1.0.2
  * Author:      ZYCOM
  * License:     GPLv2 or later
  * Text Domain: zycom-order-guard
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'ZYCOM_OG_VERSION', '1.0.1' );
+define( 'ZYCOM_OG_VERSION', '1.0.2' );
 define( 'ZYCOM_OG_FILE', __FILE__ );
 define( 'ZYCOM_OG_PATH', plugin_dir_path( __FILE__ ) );
 define( 'ZYCOM_OG_URL', plugin_dir_url( __FILE__ ) );
