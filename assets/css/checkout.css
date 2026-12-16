@@ -1,0 +1,115 @@
+/* ZYCOM Order Guard — Mobile-First Checkout OTP Modal */
+.zy-otp-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(2px);
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+}
+.zy-otp-modal {
+    position: relative;
+    background: #ffffff;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    max-width: 400px;
+    width: 100%;
+    padding: 22px 20px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.22);
+    font-family: inherit;
+    box-sizing: border-box;
+}
+.zy-otp-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: #f1f5f9;
+    color: #475569;
+    border-radius: 6px;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+.zy-otp-modal h3 {
+    margin: 0 32px 6px 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: #0f172a;
+}
+.zy-otp-modal p {
+    margin: 0 0 14px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #475569;
+}
+.zy-otp-input {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 18px; /* Prevents iOS Safari zoom on focus */
+    letter-spacing: 5px;
+    text-align: center;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+    outline: none;
+}
+.zy-otp-input:focus {
+    border-color: #1d4ed8;
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15);
+}
+.zy-otp-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+.zy-otp-btn {
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+}
+.zy-otp-btn-primary {
+    background: #1d4ed8;
+    color: #ffffff;
+    flex: 1 1 auto;
+}
+.zy-otp-btn-secondary {
+    background: #f1f5f9;
+    color: #1e293b;
+}
+.zy-otp-msg {
+    font-size: 13px;
+    margin-bottom: 10px;
+    min-height: 18px;
+}
+.zy-otp-msg.err { color: #b91c1c; }
+.zy-otp-msg.ok { color: #15803d; }
+
+@media (max-width: 480px) {
+    .zy-otp-backdrop {
+        align-items: flex-end;
+        padding: 0;
+    }
+    .zy-otp-modal {
+        border-radius: 14px 14px 0 0;
+        max-width: 100%;
+        padding: 20px 16px 24px;
+    }
+    .zy-otp-actions {
+        flex-direction: column-reverse;
+    }
+    .zy-otp-btn {
+        width: 100%;
+    }
+}
