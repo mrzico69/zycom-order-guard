@@ -14,7 +14,7 @@ Built for **Bangladeshi WooCommerce & Facebook/Page e-commerce stores** — stop
 
 ## Download (Ready-to-Install WordPress ZIP)
 
-- **Latest Release ZIP:** [Download `zycom-order-guard.zip` (v1.0.0)](https://github.com/mrzico69/zycom-order-guard/releases/latest/download/zycom-order-guard.zip)
+- **Latest Release ZIP:** [Download `zycom-order-guard.zip` (v1.0.1)](https://github.com/mrzico69/zycom-order-guard/releases/latest/download/zycom-order-guard.zip)
 - Or browse all releases on the [Releases Page](https://github.com/mrzico69/zycom-order-guard/releases).
 
 ---
@@ -94,6 +94,7 @@ Built for **Bangladeshi WooCommerce & Facebook/Page e-commerce stores** — stop
 - **HPOS & Block Checkout Ready:** Declares native compatibility with WooCommerce High-Performance Order Storage (`custom_order_tables`) and Checkout Blocks (`cart_checkout_blocks`).
 - **Safe CSV Export:** Sanitizes formula-injection prefixes (`=`, `+`, `-`, `@`) on all exported cells.
 - **Clean Uninstall:** Optionally drops custom tables (`wp_zycom_incomplete_orders`, `wp_zycom_blocklist`, `wp_zycom_fraud_logs`, `wp_zycom_courier_cache`) and settings on uninstall when `delete_data_on_uninstall` is enabled.
+- **Lightweight Usage Check:** Sends only the site URL, site title, plugin/WP/WC/PHP versions, and active/inactive status on activation, deactivation, and daily heartbeat — zero customer, order, or API key data is ever transmitted.
 
 ---
 

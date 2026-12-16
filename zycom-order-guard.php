@@ -3,7 +3,7 @@
  * Plugin Name: ZYCOM Order Guard & Courier Suite
  * Plugin URI:  https://zycom.com.bd
  * Description: Universal WooCommerce Order Protection, Incomplete Checkout Recovery, BD Courier DP% Smart Filter (Block/OTP), VPN/Proxy Blocker, Repeat Order Blocker, Fraud Auto-Block, and Pathao/Steadfast Courier Entry & Webhooks. 100% Free & Clean.
- * Version:     1.0.0
+ * Version:     1.0.1
  * Author:      ZYCOM
  * License:     GPLv2 or later
  * Text Domain: zycom-order-guard
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-define( 'ZYCOM_OG_VERSION', '1.0.0' );
+define( 'ZYCOM_OG_VERSION', '1.0.1' );
 define( 'ZYCOM_OG_FILE', __FILE__ );
 define( 'ZYCOM_OG_PATH', plugin_dir_path( __FILE__ ) );
 define( 'ZYCOM_OG_URL', plugin_dir_url( __FILE__ ) );
@@ -39,8 +39,13 @@ require_once ZYCOM_OG_PATH . 'includes/class-zycom-incomplete.php';
 require_once ZYCOM_OG_PATH . 'includes/class-zycom-fraud-guard.php';
 require_once ZYCOM_OG_PATH . 'includes/class-zycom-courier.php';
 require_once ZYCOM_OG_PATH . 'includes/class-zycom-admin.php';
+require_once ZYCOM_OG_PATH . 'includes/class-zycom-telemetry.php';
 
-register_activation_hook( __FILE__, [ 'ZYCOM_DB', 'activate' ] );
+register_activation_hook( __FILE__, function () {
+    ZYCOM_DB::activate();
+    ZYCOM_Telemetry::on_activate();
+} );
+register_deactivation_hook( __FILE__, [ 'ZYCOM_Telemetry', 'on_deactivate' ] );
 
 add_action( 'plugins_loaded', function () {
     if ( ! class_exists( 'WooCommerce' ) ) {
@@ -58,6 +63,7 @@ add_action( 'plugins_loaded', function () {
     ZYCOM_Incomplete::instance();
     ZYCOM_Fraud_Guard::instance();
     ZYCOM_Courier::instance();
+    ZYCOM_Telemetry::instance();
     if ( is_admin() ) {
         ZYCOM_Admin::instance();
     }
